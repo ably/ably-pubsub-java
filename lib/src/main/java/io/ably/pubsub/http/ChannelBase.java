@@ -573,6 +573,68 @@ public class ChannelBase {
     }
 
     /**
+     * Patches an existing message: changes values inside its JSON data, and its headers, without sending the
+     * whole message. Patches cannot be encrypted, so this fails on a channel with encryption enabled; use
+     * {@link #updateMessage(Message, MessageOperation)} there instead.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @param operation operation details such as clientId, description, or metadata
+     * @return A {@link UpdateDeleteResult} containing the patched message version serial.
+     * @throws AblyException If the patch operation fails.
+     */
+    @Blocking
+    public UpdateDeleteResult patchMessage(Message message, MessageOperation operation) throws AblyException {
+        return messageEditsMixin.patchMessage(ably.http, message, operation);
+    }
+
+    /**
+     * Patches an existing message: changes values inside its JSON data, and its headers, without sending the
+     * whole message. Patches cannot be encrypted, so this fails on a channel with encryption enabled; use
+     * {@link #updateMessage(Message)} there instead.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @return A {@link UpdateDeleteResult} containing the patched message version serial.
+     * @throws AblyException If the patch operation fails.
+     */
+    @Blocking
+    public UpdateDeleteResult patchMessage(Message message) throws AblyException {
+        return patchMessage(message, null);
+    }
+
+    /**
+     * Asynchronously patches an existing message. Patches cannot be encrypted, so this fails on a channel with
+     * encryption enabled.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @param operation operation details such as clientId, description, or metadata
+     * @param callback A callback to be notified of the outcome of this operation.
+     * <p>
+     * This callback is invoked on a background thread.
+     */
+    @NonBlocking
+    public void patchMessageAsync(Message message, MessageOperation operation, Callback<UpdateDeleteResult> callback) {
+        messageEditsMixin.patchMessageAsync(ably.http, message, operation, callback);
+    }
+
+    /**
+     * Asynchronously patches an existing message. Patches cannot be encrypted, so this fails on a channel with
+     * encryption enabled.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @param callback A callback to be notified of the outcome of this operation.
+     * <p>
+     * This callback is invoked on a background thread.
+     */
+    @NonBlocking
+    public void patchMessageAsync(Message message, Callback<UpdateDeleteResult> callback) {
+        patchMessageAsync(message, null, callback);
+    }
+
+    /**
      * Retrieves all historical versions of a specific message.
      * <p>
      * This method returns a paginated result containing all versions of the message,

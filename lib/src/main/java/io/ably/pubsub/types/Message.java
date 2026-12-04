@@ -67,7 +67,15 @@ public class Message extends BaseMessage {
      */
     public MessageAnnotations annotations;
 
-
+    /**
+     * The changes that a message whose {@link #action} is {@link MessageAction#MESSAGE_PATCH} makes to the message
+     * identified by its {@link #serial}. Set it on the message passed to {@code patchMessage}. On receipt, each
+     * operation's value is left as received; apply a received patch to your copy of the message with
+     * {@link #applyPatch(Message, Message)}.
+     * <p>
+     * Spec: TM2v
+     */
+    public MessagePatches patches;
 
     private static final String NAME = "name";
     private static final String EXTRAS = "extras";
@@ -76,6 +84,7 @@ public class Message extends BaseMessage {
     private static final String VERSION = "version";
     private static final String ACTION = "action";
     private static final String ANNOTATIONS = "annotations";
+    private static final String PATCHES = "patches";
 
     /**
      * Default constructor
@@ -160,6 +169,7 @@ public class Message extends BaseMessage {
         if(version != null) ++fieldCount;
         if(action != null) ++fieldCount;
         if(annotations != null) ++fieldCount;
+        if(patches != null) ++fieldCount;
 
         packer.packMapHeader(fieldCount);
         super.writeFields(packer);
@@ -191,6 +201,10 @@ public class Message extends BaseMessage {
             packer.packString(ANNOTATIONS);
             annotations.writeMsgpack(packer);
         }
+        if(patches != null) {
+            packer.packString(PATCHES);
+            MessagePatchSupport.writeMsgpack(patches, packer);
+        }
     }
 
     Message readMsgpack(MessageUnpacker unpacker) throws IOException {
@@ -220,6 +234,8 @@ public class Message extends BaseMessage {
                 action = MessageAction.tryFindByOrdinal(unpacker.unpackInt());
             } else if (fieldName.equals(ANNOTATIONS)) {
                 annotations = MessageAnnotations.read(unpacker);
+            } else if (fieldName.equals(PATCHES)) {
+                patches = MessagePatchSupport.readMsgpack(unpacker.unpackValue());
             }
             else {
                 Log.v(TAG, "Unexpected field: " + fieldName);
@@ -267,6 +283,36 @@ public class Message extends BaseMessage {
             for(String ch : channels) packer.packString(ch);
             packer.packString("messages");
             MessageSerializer.writeMsgpackArray(messages, packer);
+        }
+    }
+
+    /**
+     * Applies {@code patch}, a received message whose action is {@link MessageAction#MESSAGE_PATCH}, to a copy of
+     * {@code message}, with the same result as Ably: the data operations of its {@link #patches} to the copy's
+     * data, and then its extras operations to the copy's extras. The copy has the action
+     * {@link MessageAction#MESSAGE_UPDATE} and the patch's {@link #version}; every other field is
+     * {@code message}'s. To patch JSON kept outside an Ably message, pass a message with the patch's serial and
+     * the JSON text, as a String, as its data. {@code message} is not changed.
+     * <p>
+     * Spec: TM9
+     *
+     * @param message a message received from Ably, or the result of an earlier call to {@code applyPatch}.
+     * @param patch a message whose action is {@link MessageAction#MESSAGE_PATCH}, with the same serial.
+     * @return a new message, with the patch applied.
+     * @throws AblyException with code 40000 if {@code patch} is not a patch of {@code message}, or with code 40013
+     * if any of its operations cannot be applied, in which case none is. Fetch the latest version of the message
+     * with {@code getMessage(serial)}.
+     */
+    public static Message applyPatch(Message message, Message patch) throws AblyException {
+        return MessagePatchSupport.applyPatch(message, patch);
+    }
+
+    /** A shallow copy of this message. */
+    Message copy() {
+        try {
+            return (Message) clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
         }
     }
 
@@ -392,6 +438,8 @@ public class Message extends BaseMessage {
         if (annotationsElement != null) {
             annotations = MessageAnnotations.read(annotationsElement);
         }
+
+        patches = MessagePatchSupport.read(map.get(PATCHES));
     }
 
     public static class Serializer implements JsonSerializer<Message>, JsonDeserializer<Message> {
@@ -418,6 +466,9 @@ public class Message extends BaseMessage {
             }
             if (message.annotations != null) {
                 json.add(ANNOTATIONS, message.annotations.toJsonTree());
+            }
+            if (message.patches != null) {
+                json.add(PATCHES, MessagePatchSupport.toJsonTree(message.patches));
             }
             return json;
         }
