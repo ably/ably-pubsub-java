@@ -348,7 +348,8 @@ public class RealtimeChannelMessageEditTest extends ParameterizedTest {
             msgs.length > 0 && msgs[msgs.length - 1].action == MessageAction.MESSAGE_DELETE
         );
         assertTrue("Expected at least 3 versions (create, update, delete)", finalVersions.items().length >= 3);
-        assertNull(finalVersions.items()[0].version);
+        // TM2s: the original version has no version of its own, so it takes the serial of the message.
+        assertEquals(serial, finalVersions.items()[0].version.serial);
         assertEquals(updateWaiter.result.versionSerial, finalVersions.items()[1].version.serial);
         assertEquals(deleteWaiter.result.versionSerial, finalVersions.items()[2].version.serial);
     }
