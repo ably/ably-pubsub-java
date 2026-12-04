@@ -65,17 +65,6 @@
 
 **Status:** Open SDK bug — ably-js is compliant; fix the SDK.
 
-### TM2s — version not initialised for a message received without one
-
-**Spec point:** TM2s, TM2s1, TM2s2  
-**What the spec requires:** If a message received from Ably does not contain a `version` object, the SDK initialises one, with `serial` set to the message's `serial` and `timestamp` to its `timestamp`.  
-**What the SDK does:** `Message.read` and `Message.readMsgpack` leave `version` null, so the original version of a message returned by `getMessageVersions()` has no `version`.  
-**Workaround in tests:** The spec-correct check on `item.version.serial` is gated behind `RUN_DEVIATIONS`. By default, a message without a `version` is taken to have the version serial its `serial` (as TM2s1 would set it), and the check still confirms that no version from the rejected patch exists.  
-**Tests affected:**
-- `RSL15h - patchMessage fails on an encrypted channel, while updateMessage works` (rest/integration/RSL15h/patch-encrypted-channel-rejected-0, in `integration.standard.rest.MutableMessagesPatchTest`) — the version serial check of each item of `getMessageVersions()` is gated.
-
-**Status:** Open SDK bug — ably-js is compliant; fix the SDK.
-
 ## Adapted Tests
 
 *SDK non-compliance where the test asserts the SDK's actual behaviour (or adapts its setup/stimulus to the SDK's reality) instead of using the spec's unreachable path. It passes, guards against regressions, and documents the deviation.*

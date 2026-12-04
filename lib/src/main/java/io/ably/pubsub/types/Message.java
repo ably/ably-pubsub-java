@@ -242,7 +242,20 @@ public class Message extends BaseMessage {
                 unpacker.skipValue();
             }
         }
+        initVersion();
         return this;
+    }
+
+    /**
+     * Completes the version of a message received from Ably, initialising it if it was not received, with the
+     * message's serial and timestamp where the version has none.
+     * <p>
+     * Spec: TM2s, TM2s1, TM2s2
+     */
+    private void initVersion() {
+        if (version == null) version = new MessageVersion();
+        if (version.serial == null) version.serial = serial;
+        if (version.timestamp == 0) version.timestamp = timestamp;
     }
 
     /**
@@ -440,6 +453,8 @@ public class Message extends BaseMessage {
         }
 
         patches = MessagePatchSupport.read(map.get(PATCHES));
+
+        initVersion();
     }
 
     public static class Serializer implements JsonSerializer<Message>, JsonDeserializer<Message> {

@@ -240,12 +240,7 @@ class MutableMessagesPatchTest {
         val items = versions!!.items()
         assertEquals(2, items.size)
         for (item in items) {
-            // SDK deviation (TM2s): the SDK does not initialise the version of a message received without
-            // one, as the original is, so its version serial is taken to be the message serial (TM2s1) unless
-            // RUN_DEVIATIONS is set. See deviations.md.
-            val versionSerial =
-                if (System.getenv("RUN_DEVIATIONS") != null) item.version.serial else (item.version?.serial ?: item.serial)
-            assertTrue(versionSerial in listOf(serial, updateResult.versionSerial), versionSerial)
+            assertTrue(item.version.serial in listOf(serial, updateResult.versionSerial), item.version.serial)
         }
     }
 
