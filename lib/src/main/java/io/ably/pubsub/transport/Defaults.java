@@ -12,7 +12,7 @@ public class Defaults {
      * spec: G4
      * </p>
      */
-    public static final String ABLY_PROTOCOL_VERSION = "6";
+    public static final String ABLY_PROTOCOL_VERSION = "7";
 
     /**
      * The SDK family identifier. It renamed from {@code ably-java} with the per-side package
