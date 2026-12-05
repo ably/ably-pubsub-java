@@ -34,6 +34,7 @@ import io.ably.pubsub.types.MessageAction;
 import io.ably.pubsub.types.MessageAnnotations;
 import io.ably.pubsub.types.MessageDecodeException;
 import io.ably.pubsub.types.MessageOperation;
+import io.ably.pubsub.types.MessagePatchSupport;
 import io.ably.pubsub.types.MessageSerializer;
 import io.ably.pubsub.types.MessageVersion;
 import io.ably.pubsub.types.PaginatedResult;
@@ -1361,6 +1362,64 @@ public abstract class ChannelBase extends EventEmitter<ChannelEvent, ChannelStat
         appendMessage(message, null, callback);
     }
 
+    /**
+     * Asynchronously patches an existing message: changes values inside its JSON data, and its headers,
+     * without sending the whole message. Patches cannot be encrypted, so this fails on a channel with
+     * encryption enabled; use {@link #updateMessage(Message)} there instead.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     */
+    @NonBlocking
+    public void patchMessage(Message message) throws AblyException {
+        patchMessage(message, null, null);
+    }
+
+    /**
+     * Asynchronously patches an existing message. Patches cannot be encrypted, so this fails on a channel with
+     * encryption enabled.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @param operation operation details such as clientId, description, or metadata
+     */
+    @NonBlocking
+    public void patchMessage(Message message, MessageOperation operation) throws AblyException {
+        patchMessage(message, operation, null);
+    }
+
+    /**
+     * Asynchronously patches an existing message. Patches cannot be encrypted, so this fails on a channel with
+     * encryption enabled, with code 40000.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @param operation operation details such as clientId, description, or metadata
+     * @param listener A callback to be notified of the outcome of this operation.
+     * <p>
+     * This callback is invoked on a background thread.
+     */
+    @NonBlocking
+    public void patchMessage(Message message, MessageOperation operation, Callback<UpdateDeleteResult> listener) throws AblyException {
+        Log.v(TAG, "patchMessage(Message); channel = " + this.name + "; serial = " + message.serial);
+        updateDeleteImpl(message, operation, MessageAction.MESSAGE_PATCH, listener);
+    }
+
+    /**
+     * Asynchronously patches an existing message. Patches cannot be encrypted, so this fails on a channel with
+     * encryption enabled, with code 40000.
+     *
+     * @param message  A {@link Message} object containing the serial identifier, and the changes in its
+     *                 {@link Message#patches}.
+     * @param callback A callback to be notified of the outcome of this operation.
+     * <p>
+     * This callback is invoked on a background thread.
+     */
+    @NonBlocking
+    public void patchMessage(Message message, Callback<UpdateDeleteResult> callback) throws AblyException {
+        patchMessage(message, null, callback);
+    }
+
     private void updateDeleteImpl(
         Message message,
         MessageOperation operation,
@@ -1381,6 +1440,9 @@ public abstract class ChannelBase extends EventEmitter<ChannelEvent, ChannelStat
         Message updatedMessage = new Message(message.name, message.data, message.extras);
         updatedMessage.serial = message.serial;
         updatedMessage.action = action;
+        if (action == MessageAction.MESSAGE_PATCH) {
+            updatedMessage.patches = message.patches;
+        }
         updatedMessage.version = new MessageVersion();
         if (operation != null) {
             updatedMessage.version.clientId = operation.clientId;
@@ -1389,6 +1451,10 @@ public abstract class ChannelBase extends EventEmitter<ChannelEvent, ChannelStat
         }
 
         try {
+            /* RTL32g, RTL32f */
+            if (action == MessageAction.MESSAGE_PATCH) {
+                MessagePatchSupport.checkPatchMessage(message, options);
+            }
             ably.auth.checkClientId(message, true, connected);
             updatedMessage.encode(options);
         } catch (AblyException e) {

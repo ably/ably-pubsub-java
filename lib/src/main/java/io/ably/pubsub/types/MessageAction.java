@@ -6,7 +6,8 @@ public enum MessageAction {
     MESSAGE_DELETE, // 2
     META, // 3
     MESSAGE_SUMMARY, // 4
-    MESSAGE_APPEND; // 5
+    MESSAGE_APPEND, // 5
+    MESSAGE_PATCH; // 6
 
     static MessageAction tryFindByOrdinal(int ordinal) {
         return values().length <= ordinal ? null: values()[ordinal];
