@@ -13,6 +13,7 @@ import io.ably.pubsub.types.ErrorInfo;
 import io.ably.pubsub.types.Message;
 import io.ably.pubsub.types.MessageAction;
 import io.ably.pubsub.types.MessageOperation;
+import io.ably.pubsub.types.MessagePatchSupport;
 import io.ably.pubsub.types.MessageSerializer;
 import io.ably.pubsub.types.MessageVersion;
 import io.ably.pubsub.types.PaginatedResult;
@@ -28,11 +29,20 @@ public class MessageEditsMixin {
 
     private final ClientOptions clientOptions;
 
-    private final ChannelOptions channelOptions;
+    private final ChannelOptionsSource channelOptions;
 
     private final Auth auth;
 
-    public MessageEditsMixin(String basePath, ClientOptions clientOptions, ChannelOptions channelOptions, Auth auth) {
+    /**
+     * The channel's current options, read on each call, as {@code channels.get(name, options)} or
+     * {@code setOptions} can replace them.
+     */
+    public interface ChannelOptionsSource {
+        ChannelOptions get();
+    }
+
+    public MessageEditsMixin(String basePath, ClientOptions clientOptions, ChannelOptionsSource channelOptions,
+                             Auth auth) {
         this.basePath = basePath;
         this.clientOptions = clientOptions;
         this.channelOptions = channelOptions;
@@ -72,7 +82,7 @@ public class MessageEditsMixin {
             if (serial == null || serial.isEmpty()) {
                 throw AblyException.fromErrorInfo(new ErrorInfo("Message serial cannot be empty", 400, 40003));
             }
-            HttpCore.BodyHandler<Message> bodyHandler = MessageSerializer.getSingleMessageResponseHandler(channelOptions);
+            HttpCore.BodyHandler<Message> bodyHandler = MessageSerializer.getSingleMessageResponseHandler(channelOptions.get());
             final Param[] params = clientOptions.addRequestIds ? Param.array(Crypto.generateRandomRequestId()) : null;
             scheduler.get(basePath + "/messages/" + HttpUtils.encodeURIComponent(serial),
                 HttpUtils.defaultAcceptHeaders(clientOptions.useBinaryProtocol),
@@ -174,6 +184,37 @@ public class MessageEditsMixin {
         updateMessageImpl(http, message, operation, MessageAction.MESSAGE_APPEND).async(callback);
     }
 
+    /**
+     * Patches an existing message: changes values inside its JSON data, and its headers, without sending the
+     * whole message.
+     *
+     * @param message A {@link Message} object containing the serial identifier, and the changes in its
+     *                {@link Message#patches}.
+     * @param operation operation details such as clientId, description, or metadata
+     * @return A {@link UpdateDeleteResult} containing the patched message version serial.
+     * @throws AblyException If the patch operation fails, including with code 40000 on a channel with
+     * encryption enabled, as patches cannot be encrypted.
+     */
+    @Blocking
+    public UpdateDeleteResult patchMessage(HttpRequester http, Message message, MessageOperation operation) throws AblyException {
+        return updateMessageImpl(http, message, operation, MessageAction.MESSAGE_PATCH).sync();
+    }
+
+    /**
+     * Asynchronously patches an existing message.
+     *
+     * @param message A {@link Message} object containing the serial identifier, and the changes in its
+     *                {@link Message#patches}.
+     * @param operation operation details such as clientId, description, or metadata
+     * @param callback A listener to be notified of the outcome of this operation.
+     *                 <p>
+     *                 This listener is invoked on a background thread.
+     */
+    @NonBlocking
+    public void patchMessageAsync(HttpRequester http, Message message, MessageOperation operation, Callback<UpdateDeleteResult> callback) {
+        updateMessageImpl(http, message, operation, MessageAction.MESSAGE_PATCH).async(callback);
+    }
+
     private HttpRequester.Request<UpdateDeleteResult> updateMessageImpl(HttpRequester http, Message message, MessageOperation operation, MessageAction action) {
         return http.request((scheduler, callback) -> {
             if (message.serial == null || message.serial.isEmpty()) {
@@ -182,15 +223,25 @@ public class MessageEditsMixin {
             /* RTL6g3 */
             auth.checkClientId(message, true, false);
 
+            /* RSL15h, RSL15g */
+            if (action == MessageAction.MESSAGE_PATCH) {
+                MessagePatchSupport.checkPatchMessage(message, channelOptions.get());
+            }
+
             Message updatedMessage = new Message(message.name, message.data, message.extras);
+            /* RSL15b */
+            updatedMessage.serial = message.serial;
             updatedMessage.action = action;
+            if (action == MessageAction.MESSAGE_PATCH) {
+                updatedMessage.patches = message.patches;
+            }
             updatedMessage.version = new MessageVersion();
             if (operation != null) {
                 updatedMessage.version.clientId = operation.clientId;
                 updatedMessage.version.description = operation.description;
                 updatedMessage.version.metadata = operation.metadata;
             }
-            updatedMessage.encode(channelOptions);
+            updatedMessage.encode(channelOptions.get());
 
             HttpCore.RequestBody requestBody = clientOptions.useBinaryProtocol
                 ? MessageSerializer.asSingleMsgpackRequest(updatedMessage)
@@ -248,7 +299,7 @@ public class MessageEditsMixin {
         if (serial == null || serial.isEmpty()) {
             throw AblyException.fromErrorInfo(new ErrorInfo("Message serial cannot be empty", 400, 40003));
         }
-        HttpCore.BodyHandler<Message> bodyHandler = MessageSerializer.getMessageResponseHandler(channelOptions);
+        HttpCore.BodyHandler<Message> bodyHandler = MessageSerializer.getMessageResponseHandler(channelOptions.get());
         final Param[] params = clientOptions.addRequestIds ? Param.set(initialParams, Crypto.generateRandomRequestId()) : initialParams;
         return (new BasePaginatedQuery<>(http, basePath + "/messages/" + HttpUtils.encodeURIComponent(serial) + "/versions",
             HttpUtils.defaultAcceptHeaders(clientOptions.useBinaryProtocol), params, bodyHandler)).get();
