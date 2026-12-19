@@ -19,9 +19,10 @@
 > kinds are in the objects file.
 
 > **Recently fixed and removed from this file:** RTO23e (`get()` now re-attaches a DETACHED channel —
-> mode-only check + ensure-active-channel) and RTO20e/RTO20e1 (event-driven `once(SYNCED)` waiters +
-> `failSyncWaiters` replace the orphan-prone shared deferred). Their spec-correct tests are un-gated and
-> pass by default.
+> mode-only check + ensure-active-channel), RTO20e/RTO20e1 (event-driven `once(SYNCED)` waiters +
+> `failSyncWaiters` replace the orphan-prone shared deferred) and RTN16f (`onConnected()` keeps the
+> `msgSerial` taken from the recovery key, and resets it only when the recover fails). Their
+> spec-correct tests are un-gated and pass by default.
 >
 > One **test-stimulus adaptation** (not an SDK deviation) remains inline in `RealtimeObjectTest.kt`: the
 > RTO20e1 test drives the 92008 path via channel ERROR → FAILED instead of the spec's DETACHED stimulus —
@@ -51,17 +52,6 @@
 **What the SDK does:** The channelRetryTimeout fires regardless of connection state. When it fires while disconnected, the channel transitions to ATTACHING even though there is no active connection, and no ATTACH message can be sent.  
 **Tests affected:**
 - `RTL13c - automatic retry cancelled when connection is no longer CONNECTED` (RTL13c/retry-cancelled-disconnected-0) — the assertions `assertEquals(attachCountAfterDisconnect, attachCount)` and `assertEquals(ChannelState.suspended, channel.state)` are gated behind `RUN_DEVIATIONS`.
-
-**Status:** Open SDK bug — ably-js is compliant; fix the SDK.
-
-### RTN16f — msgSerial not initialised from recovery key on connect
-
-**Spec point:** RTN16f  
-**What the spec requires:** When instantiated with the `recover` option, the SDK initialises its internal `msgSerial` counter to the value stored in the recovery key, so the first published message carries that serial.  
-**What the SDK does:** `ConnectionManager.onConnected()` resets `msgSerial` to 0 whenever `connection.id` is null on the fresh client (line 1316), even when the `recover` option is set. The recovered serial is discarded.  
-**Workaround in tests:** The spec-correct assertion (`assertEquals(42L, msgSerial)`) is gated behind `RUN_DEVIATIONS`. A regression guard assertion (`assertEquals(0L, msgSerial)`) runs by default to catch any unintentional change to the SDK's actual behaviour.  
-**Tests affected:**
-- `RTN16f - recover option initializes msgSerial from recoveryKey` (RTN16f/recover-initializes-msgserial-0) — `assertEquals(42L, ...)` gated; `assertEquals(0L, ...)` added as regression guard.
 
 **Status:** Open SDK bug — ably-js is compliant; fix the SDK.
 

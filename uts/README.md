@@ -147,7 +147,7 @@ The translation manual. Two phases:
      **deviation**.
 - Defines the **env-gated skip** pattern (`RUN_DEVIATIONS`) — the test holds the *spec-correct*
   assertion but only runs it when the env var is set, so normal runs stay green while each deviation
-  stays individually reproducible. This is exactly what `ConnectionRecoveryTest` uses for RTN16f.
+  stays individually reproducible. `ConnectionRecoveryTest` used it for RTN16f until that was fixed.
 
 ### 3.3 [`integration-testing.md`](https://github.com/ably/specification/blob/main/uts/docs/integration-testing.md) — the policy for integration & proxy tests
 Defines what *deserves* an integration test (request/response interop, error interop, data
@@ -917,8 +917,8 @@ cause** (file/function, where known), the **workaround in tests**, and the **aff
 The mechanism (from [`writing-derived-tests.md`](https://github.com/ably/specification/blob/main/uts/docs/writing-derived-tests.md)): the test keeps the **spec-correct** assertion but
 gates it behind the `RUN_DEVIATIONS` env var, with a regression-guard assertion for the SDK's actual
 behaviour running by default. Normal runs stay green; `RUN_DEVIATIONS=1` turns the failing assertions
-on so the gap is reproducible and the test flips automatically once the SDK is fixed. In code (from
-`:core`'s `ConnectionRecoveryTest`, RTN16f):
+on so the gap is reproducible and the test flips automatically once the SDK is fixed. In code (as
+`:core`'s `ConnectionRecoveryTest` gated RTN16f before the SDK was fixed):
 ```kotlin
 if (System.getenv("RUN_DEVIATIONS") != null) {
     assertEquals(42L, currentRecoveryKey.msgSerial)   // spec-correct: recover preserves msgSerial
@@ -926,13 +926,12 @@ if (System.getenv("RUN_DEVIATIONS") != null) {
     assertEquals(0L, currentRecoveryKey.msgSerial)    // regression guard: the SDK's actual behaviour
 }
 ```
-Run it with `RUN_DEVIATIONS=1 ./gradlew :core:runUtsUnitTests --tests "*ConnectionRecoveryTest*"` (§13).
+Run a gated class with `RUN_DEVIATIONS=1 ./gradlew :core:runUtsUnitTests --tests "*<TestClass>*"` (§13).
 
 Representative entries from the realtime catalogue (`lib/.../deviations.md`):
 
 | Spec point | Gist | Touches |
 |------------|------|---------|
-| **RTN16f** | SDK resets `msgSerial` to 0 on connect even with `recover`; spec says preserve it (42). | `ConnectionRecoveryTest` (`:core`) — `assertEquals(42L,…)` gated, `assertEquals(0L,…)` default guard. |
 | **RTN16g2** | Spec's fatal error 50000/500 isn't fatal to the SDK (`isFatalError()` needs code 40000–49999 or status < 500); also `send_to_client_and_close` races the FAILED transition. | `ConnectionRecoveryTest` (`:core`) — uses 40000/400 + plain `sendToClient`. |
 | **RTL13b / RTL13c** | Channel-state reattach / `channelRetryTimeout` gaps. Retained as confirmed SDK gaps; the citing channel tests aren't in the suite yet (only `ConnectionRecoveryTest` is translated). | pending the channels-module translation. |
 
@@ -973,7 +972,7 @@ download/launch the uts-proxy.
 ./gradlew :core:runUtsIntegrationTests --tests "io.ably.pubsub.uts.integration.proxy.realtime.AuthReauthTest"
 
 # Turn on the spec-correct (currently failing) deviation assertions (§12):
-RUN_DEVIATIONS=1 ./gradlew :core:runUtsUnitTests --tests "*ConnectionRecoveryTest*"
+RUN_DEVIATIONS=1 ./gradlew :core:runUtsUnitTests --tests "*<TestClass>*"
 
 # Run proxy tests against a locally built proxy instead of a GitHub release:
 ./gradlew :uts:runUtsIntegrationTests -Duts.proxy.localPath=/path/to/uts-proxy   # or .tar.gz

@@ -1289,6 +1289,7 @@ public class ConnectionManager implements ConnectListener {
     }
 
     private synchronized void onConnected(ProtocolMessage message) {
+        boolean recovering = ably.options.recover != null;
         ably.options.recover = null; // RTN16k, explicitly setting null, so it won't be used for subsequent connection requests
         connection.reason = message.error;
 
@@ -1311,7 +1312,9 @@ public class ConnectionManager implements ConnectListener {
                 addPendingMessagesToQueuedMessages(true);
                 channels.transferToChannelQueue(extractConnectionQueuePresenceMessages());
             }
-        } else {
+        } else if (!recovering || message.error != null) {
+            // RTN16f: a recovered connection keeps the msgSerial taken from the recoveryKey;
+            // a failed recover resets it like a failed resume (RTN16l, RTN15c7)
             msgSerial = 0;
         }
 
