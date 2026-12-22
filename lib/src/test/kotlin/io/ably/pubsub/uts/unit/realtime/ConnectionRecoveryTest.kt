@@ -313,16 +313,52 @@ class ConnectionRecoveryTest {
     awaitChannelState(testChannel, ChannelState.attached)
 
     // Verify msgSerial was initialized from the recoveryKey (RTN16f).
-    // SDK deviation: ConnectionManager.onConnected() resets msgSerial = 0 when connection.id == null
-    // (fresh client, ConnectionManager.java:1316), even when using the recover option.
-    // Spec requires msgSerial to be preserved from the recovery key (42). See deviations.md.
     val currentRecoveryKey = RecoveryKeyContext.decode(client.connection.createRecoveryKey()!!)
     assertNotNull(currentRecoveryKey)
-    if (System.getenv("RUN_DEVIATIONS") != null) {
-      assertEquals(42L, currentRecoveryKey.msgSerial)
-    } else {
-      assertEquals(0L, currentRecoveryKey.msgSerial)
+    assertEquals(42L, currentRecoveryKey.msgSerial)
+
+    client.close()
+  }
+
+  /**
+   * RTN16f, RTN16l - a failed recover resets msgSerial to 0, as a failed resume does (RTN15c7).
+   * Not derived from a UTS spec: it covers the other half of the RTN16f fix.
+   */
+  @Test
+  fun `RTN16f, RTN16l - failed recover resets msgSerial to 0`() = runTest {
+    val recoveryKeyJson = RecoveryKeyContext(
+      "old-key",
+      42L,
+      mapOf("test-channel" to "ch-serial-1")
+    ).encode()
+
+    val mock = MockWebSocket {
+      onConnectionAttempt = { conn ->
+        conn.respondWithSuccess(ProtocolMessage().apply {
+          action = ProtocolMessage.Action.connected
+          connectionId = "new-conn"
+          error = ErrorInfo("Unable to recover connection", 400, 80008)
+          connectionDetails = ConnectionDetails {
+            connectionKey = "new-key"
+            maxIdleInterval = 15000L
+            connectionStateTtl = 120000L
+          }
+        })
+      }
     }
+    val client = TestRealtimeClient {
+      autoConnect = false
+      recover = recoveryKeyJson
+      install(mock)
+    }
+
+    client.connect()
+    awaitState(client, ConnectionState.connected)
+
+    val currentRecoveryKey = RecoveryKeyContext.decode(client.connection.createRecoveryKey()!!)
+    assertNotNull(currentRecoveryKey)
+    assertEquals(0L, currentRecoveryKey.msgSerial)
+    assertEquals(80008, client.connection.reason?.code)
 
     client.close()
   }
