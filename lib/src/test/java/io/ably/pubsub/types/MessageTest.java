@@ -218,4 +218,49 @@ public class MessageTest {
         assertEquals("value1", unpacked.version.metadata.get("key1"));
         assertEquals("value2", unpacked.version.metadata.get("key2"));
     }
+
+    @Test
+    public void version_initialised_from_message_when_not_received() throws Exception {
+        // TM2s, TM2s1, TM2s2
+        Message message = Message.fromEncoded(
+            "{ \"serial\": \"msg-serial-1\", \"timestamp\": 1700000000000, \"name\": \"test\", \"data\": \"hello\" }",
+            null);
+
+        assertEquals("msg-serial-1", message.version.serial);
+        assertEquals(1700000000000L, message.version.timestamp);
+        assertNull(message.version.clientId);
+        assertNull(message.version.description);
+        assertNull(message.version.metadata);
+    }
+
+    @Test
+    public void version_serial_and_timestamp_initialised_when_not_received() throws Exception {
+        // TM2s1, TM2s2: a received version without a serial or timestamp takes the message's
+        Message message = Message.fromEncoded(
+            "{ \"serial\": \"msg-serial-1\", \"timestamp\": 1700000000000, \"version\": { \"clientId\": \"c1\" } }",
+            null);
+
+        assertEquals("msg-serial-1", message.version.serial);
+        assertEquals(1700000000000L, message.version.timestamp);
+        assertEquals("c1", message.version.clientId);
+    }
+
+    @Test
+    public void version_initialised_from_message_when_not_received_with_msgpack() throws Exception {
+        // TM2s, TM2s1, TM2s2
+        Message message = new Message("test-name", "test-data");
+        message.serial = "msg-serial-1";
+        message.timestamp = 1700000000000L;
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MessagePacker packer = Serialisation.msgpackPackerConfig.newPacker(out);
+        message.writeMsgpack(packer);
+        packer.close();
+        MessageUnpacker unpacker = Serialisation.msgpackUnpackerConfig.newUnpacker(out.toByteArray());
+        Message unpacked = Message.fromMsgpack(unpacker);
+        unpacker.close();
+
+        assertEquals("msg-serial-1", unpacked.version.serial);
+        assertEquals(1700000000000L, unpacked.version.timestamp);
+    }
 }
