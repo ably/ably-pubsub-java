@@ -208,7 +208,7 @@ class PatchMessageTest {
             val error = assertFailsWith<AblyException>(op.toString()) {
                 setup.channel.patchMessage(patchMessage("s1", MessagePatches(op)))
             }.errorInfo
-            assertEquals(40000, error.code, op.toString())
+            assertEquals(40039, error.code, op.toString())
             assertEquals(400, error.statusCode)
         }
 
