@@ -76,12 +76,14 @@ public final class MessagePatchSupport {
      * Checks that {@code message} can be sent by {@code patchMessage} on a channel with {@code options}:
      * that the channel has no cipher (RSL15h, RTL32g), and that every operation can be sent (MPD3).
      *
-     * @throws AblyException with code 40003 if the message has no patches, and otherwise with code 40000.
+     * @throws AblyException with code 40000 if the channel has a cipher, 40003 if the message has no patches, and 40039
+     * if an operation cannot be sent.
      */
     public static void checkPatchMessage(Message message, ChannelOptions options) throws AblyException {
         if (options != null && options.encrypted) {
-            throw invalid("Unable to patch a message on a channel with encryption enabled, as patches cannot be " +
-                "encrypted: use updateMessage to change the message");
+            throw AblyException.fromErrorInfo(new ErrorInfo(
+                "Unable to patch a message on a channel with encryption enabled, as patches cannot be " +
+                "encrypted: use updateMessage to change the message", 400, 40000));
         }
         MessagePatches patches = message.patches;
         if (patches == null) {
@@ -965,7 +967,8 @@ public final class MessagePatchSupport {
         return s == null || s.isEmpty();
     }
 
+    /** MPD3b, MPD3f: an operation that cannot be sent. */
     private static AblyException invalid(String message) {
-        return AblyException.fromErrorInfo(new ErrorInfo(message, 400, 40000));
+        return AblyException.fromErrorInfo(new ErrorInfo(message, 400, 40039));
     }
 }

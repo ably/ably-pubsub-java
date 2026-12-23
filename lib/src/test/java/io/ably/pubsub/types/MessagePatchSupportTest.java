@@ -96,20 +96,20 @@ public class MessagePatchSupportTest {
         for (double value : new double[] { Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY }) {
             ErrorInfo error = checkFails(toSend(MessagePatchHeaderOperation.set("h", value)));
 
-            assertEquals(String.valueOf(value), 40000, error.code);
+            assertEquals(String.valueOf(value), 40039, error.code);
             assertEquals(400, error.statusCode);
         }
     }
 
     @Test
     public void checkPatchMessage_rejects_header_operation_without_key_or_with_unknown_op() throws Exception {
-        assertEquals(40000, checkFails(toSend(MessagePatchHeaderOperation.set(null, "v"))).code);
-        assertEquals(40000, checkFails(toSend(MessagePatchHeaderOperation.remove(null))).code);
+        assertEquals(40039, checkFails(toSend(MessagePatchHeaderOperation.set(null, "v"))).code);
+        assertEquals(40039, checkFails(toSend(MessagePatchHeaderOperation.remove(null))).code);
 
         // A received operation can carry an op that this SDK does not know.
         MessagePatchHeaderOperation unknown =
             patchOf("{ \"extras\": { \"headers\": [{ \"op\": \"rename\", \"key\": \"h\" }] } }").patches.extras.headers[0];
-        assertEquals(40000, checkFails(toSend(unknown)).code);
+        assertEquals(40039, checkFails(toSend(unknown)).code);
     }
 
     private static JsonObject wireForm(MessagePatchDataOperation op) {
@@ -143,6 +143,6 @@ public class MessagePatchSupportTest {
         message.serial = "s1";
         message.patches = new MessagePatches(MessagePatchDataOperation.set("/n", Double.NaN));
 
-        assertEquals(40000, checkFails(message).code);
+        assertEquals(40039, checkFails(message).code);
     }
 }
