@@ -26,7 +26,6 @@
 
 -keep class org.msgpack.core.** {*;}
 -keepclasseswithmembers class io.ably.pubsub.http.Auth** {*;}
--keep class com.google.gson.** {*;}
 -dontwarn org.msgpack.core.buffer.**
 -dontwarn org.slf4j.**
 -dontwarn lombok.**
